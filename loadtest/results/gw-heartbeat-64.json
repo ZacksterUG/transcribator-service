@@ -1,0 +1,15 @@
+{
+  "target": "http://api-gateway:10000",
+  "scenario": "heartbeat",
+  "vus": 64,
+  "duration": "30s",
+  "rps": 30939.1,
+  "total": 1232160,
+  "p50": 0.66,
+  "p90": 3.46,
+  "p95": 5.2,
+  "p99": 10.53,
+  "avg": 1.41,
+  "max": 93.77,
+  "err_rate": 0
+}

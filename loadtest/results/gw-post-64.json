@@ -1,0 +1,15 @@
+{
+  "target": "http://api-gateway:10000",
+  "scenario": "post",
+  "vus": 64,
+  "duration": "30s",
+  "rps": 472.7,
+  "total": 18945,
+  "p50": 94.12,
+  "p90": 141.03,
+  "p95": 157.67,
+  "p99": 197.38,
+  "avg": 100,
+  "max": 1001.59,
+  "err_rate": 0
+}

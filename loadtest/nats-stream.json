@@ -1,0 +1,9 @@
+{
+  "name": "STREAM_TRANSCRIBER_ASYNC_REQUEST",
+  "subjects": ["transcriber.async.request"],
+  "retention": "limits",
+  "max_age": 259200000000000,
+  "max_msgs": 2,
+  "storage": "file",
+  "num_replicas": 1
+}

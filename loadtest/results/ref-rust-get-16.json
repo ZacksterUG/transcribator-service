@@ -1,0 +1,15 @@
+{
+  "target": "http://ref-rust:8080",
+  "scenario": "get",
+  "vus": 16,
+  "duration": "30s",
+  "rps": 7087.6,
+  "total": 284492,
+  "p50": 1.33,
+  "p90": 2.98,
+  "p95": 3.5,
+  "p99": 4.5,
+  "avg": 1.63,
+  "max": 39.09,
+  "err_rate": 0
+}

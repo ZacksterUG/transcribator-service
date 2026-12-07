@@ -1,0 +1,15 @@
+{
+  "target": "http://ref-cpp:8080",
+  "scenario": "get",
+  "vus": 64,
+  "duration": "30s",
+  "rps": 8544.9,
+  "total": 343108,
+  "p50": 5.42,
+  "p90": 6.75,
+  "p95": 7.38,
+  "p99": 9.27,
+  "avg": 5.53,
+  "max": 23.34,
+  "err_rate": 0
+}

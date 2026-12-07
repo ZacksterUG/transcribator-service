@@ -1,0 +1,15 @@
+{
+  "target": "http://ref-flask:8080",
+  "scenario": "get",
+  "vus": 64,
+  "duration": "30s",
+  "rps": 1562.8,
+  "total": 62591,
+  "p50": 36.75,
+  "p90": 52.41,
+  "p95": 56.74,
+  "p99": 66.28,
+  "avg": 30.51,
+  "max": 186.09,
+  "err_rate": 0
+}

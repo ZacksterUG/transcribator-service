@@ -1,0 +1,133 @@
+# Изолированный стенд нагрузочного тестирования API-шлюза.
+# Первый запуск целиком: ./setup.sh  (собирает образ шлюза, поднимает инфраструктуру, готовит Keycloak, NATS и тестовую задачу)
+# Далее: ./suite.sh gw            шлюз (heartbeat, статус задачи, загрузка файла)
+#       ./suite.sh ref go rust cpp fastapi flask   справочные реализации того же обработчика (profile ref)
+# Остановка: docker compose --profile ref down -v
+name: gobench
+
+x-infra: &infra
+  PG_HOST: db
+  PG_PORT: "5432"
+  PG_USER: postgres
+  PG_PASSWORD: postgres
+  PG_DB: transcription_db
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: transcription_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    command: postgres -c max_connections=400
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d transcription_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  migrate:
+    image: liquibase/liquibase:4.27
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ../db:/liquibase/changelog:ro
+    command: >
+      --url=jdbc:postgresql://db:5432/transcription_db
+      --username=postgres
+      --password=postgres
+      --changeLogFile=changelog-master.xml
+      --classpath=/liquibase/changelog
+      update
+
+  redis:
+    image: redis:7.2-alpine
+    command: redis-server --save "" --appendonly no
+
+  nats:
+    image: nats:2.10-alpine
+    command: --jetstream --store_dir /data
+
+  minio:
+    image: minio/minio:latest
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+    command: start-dev --db dev-file
+
+  # Тестируемый шлюз: образ собирается из ../api_gateway (docker compose build api-gateway).
+  # GW_TAG - метка образа; bench.sh кладёт результаты в results/<метка>-<сценарий>-<VUs>.json
+  api-gateway:
+    build: ../api_gateway
+    image: gobench/gateway:${GW_TAG:-gw}
+    depends_on: [db, nats, redis, minio, keycloak]
+    environment:
+      GATEWAY_PORT: "10000"
+      AUTH_TYPE: keycloak
+      KEYCLOAK_SERVER_URL: http://keycloak:8080
+      KEYCLOAK_ISSUER_URL: http://keycloak:8080/realms/bench
+      KEYCLOAK_REALM: bench
+      KEYCLOAK_CLIENT_ID: api-gateway
+      KEYCLOAK_VERIFY_SSL: "false"
+      POSTGRESQL_HOST: db
+      POSTGRESQL_PORT: "5432"
+      POSTGRESQL_USER: postgres
+      POSTGRESQL_PASSWORD: postgres
+      POSTGRESQL_DB: transcription_db
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_DB: "0"
+      NATS_SERVER: nats://nats:4222
+      ASYNC_REQUEST_TOPIC: transcriber.async.request
+      ASYNC_RESPONSE_TOPIC: transcriber.async.response
+      MINIO_URL: http://minio:9000
+      MINIO_USER: minioadmin
+      MINIO_PASSWORD: minioadmin
+      MINIO_BUCKET: transcribe
+
+  k6:
+    image: grafana/k6:latest
+    profiles: [bench]
+    volumes:
+      - ./k6:/scripts:ro
+      - ./results:/results
+    environment:
+      KC_URL: http://keycloak:8080
+
+  # ---- Справочные реализации GET /api/async/job/{id} (тот же обработчик, другой язык) ----
+  ref-go:
+    build: ./ref/go
+    image: gobench/ref-go
+    profiles: [ref]
+    environment: *infra
+  ref-fastapi:
+    build: ./ref/python-fastapi
+    image: gobench/ref-fastapi
+    profiles: [ref]
+    environment: *infra
+  ref-flask:
+    build: ./ref/python-flask
+    image: gobench/ref-flask
+    profiles: [ref]
+    environment: *infra
+  ref-rust:
+    build: ./ref/rust-axum
+    image: gobench/ref-rust
+    profiles: [ref]
+    environment: *infra
+  ref-cpp:
+    build: ./ref/cpp-drogon
+    image: gobench/ref-cpp
+    profiles: [ref]
+    environment: *infra
+    entrypoint: ["/ref"]

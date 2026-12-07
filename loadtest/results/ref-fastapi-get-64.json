@@ -1,0 +1,15 @@
+{
+  "target": "http://ref-fastapi:8080",
+  "scenario": "get",
+  "vus": 64,
+  "duration": "30s",
+  "rps": 3431.7,
+  "total": 137515,
+  "p50": 13.15,
+  "p90": 16.31,
+  "p95": 18.61,
+  "p99": 31.71,
+  "avg": 13.87,
+  "max": 466.87,
+  "err_rate": 0
+}
