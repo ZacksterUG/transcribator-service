@@ -19,8 +19,6 @@ func RegisterRoutes(ctx *gateway.Context) {
 
 func heartbeat(apiCtx *gateway.Context) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		apiCtx.Logger.Printf("heartbeat ok!")
-
 		c.JSON(200, gin.H{
 			"message": "healthy",
 		})

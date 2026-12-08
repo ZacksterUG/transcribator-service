@@ -2,6 +2,7 @@ package accessLogging
 
 import (
 	"context"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"transcriber-api-gateway/src/database"
@@ -46,41 +47,42 @@ func (m *AccessLoggingMiddleware) Handler(action string) gin.HandlerFunc {
 		*wrapper.statusCode = 200
 		c.Writer = wrapper
 
+		// Данные запроса снимаются синхронно: после ответа Gin возвращает Context в пул и переиспользует его
+		ip := c.ClientIP()
+		userAgent := c.GetHeader("User-Agent")
+		requestPath := c.Request.URL.Path
+		requestMethod := c.Request.Method
+
 		c.Next()
 
+		var userIDPtr *string
+		userID := authorization.GetUserIDFromContext(c)
+		if userID != "" {
+			userIDPtr = &userID
+		}
+
+		var tokenIDPtr *string
+		var usernamePtr *string
+		claims := authorization.GetClaimsFromContext(c)
+		if claims != nil {
+			if claims.ID != "" {
+				tokenIDPtr = &claims.ID
+			}
+			if claims.PreferredUsername != "" {
+				usernamePtr = &claims.PreferredUsername
+			}
+		}
+
+		var userAgentPtr *string
+		if userAgent != "" {
+			userAgentPtr = &userAgent
+		}
+
+		statusCode := *wrapper.statusCode
+
 		go func() {
-			var userIDPtr *string
-			userID := authorization.GetUserIDFromContext(c)
-			if userID != "" {
-				userIDPtr = &userID
-			}
-
-			var tokenIDPtr *string
-			var usernamePtr *string
-			claims := authorization.GetClaimsFromContext(c)
-			if claims != nil {
-				if claims.ID != "" {
-					tokenIDPtr = &claims.ID
-				}
-				if claims.PreferredUsername != "" {
-					usernamePtr = &claims.PreferredUsername
-				}
-			}
-
-			var statusCodePtr *int
-			if wrapper.statusCode != nil {
-				statusCodePtr = wrapper.statusCode
-			}
-
-			ip := c.ClientIP()
-			userAgent := c.GetHeader("User-Agent")
-
-			var userAgentPtr *string
-			if userAgent != "" {
-				userAgentPtr = &userAgent
-			}
-
-			ctx := context.Background()
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
 
 			_, err := m.repository.CreateAccessLog(
 				ctx,
@@ -90,9 +92,9 @@ func (m *AccessLoggingMiddleware) Handler(action string) gin.HandlerFunc {
 				action,
 				ip,
 				userAgentPtr,
-				statusCodePtr,
-				c.Request.URL.Path,
-				c.Request.Method,
+				&statusCode,
+				requestPath,
+				requestMethod,
 			)
 
 			if err != nil {

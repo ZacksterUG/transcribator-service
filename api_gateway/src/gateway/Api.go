@@ -64,7 +64,10 @@ func Gateway(
 	webhookSender *webhook.WebhookSender,
 	accessLogRepository *database.AccessLogRepository,
 ) *GatewayInstance {
-	g := gin.Default()
+	// Свой журнал обращений (audit.access_logs) ведёт AccessLoggingMiddleware;
+	// стандартный вывод Gin на каждый запрос отключён, чтобы не писать в stdout тысячи строк в секунду
+	g := gin.New()
+	g.Use(gin.Recovery())
 
 	agi := GatewayInstance{
 		ctx:                  ctx,
@@ -128,35 +131,35 @@ func (agi *GatewayInstance) Setup(handlers []RegisterHandler) {
 
 func (agi *GatewayInstance) HandleAsyncResponses() func(jetstream.Msg) {
 	return func(msg jetstream.Msg) {
-		err := msg.Ack()
 		logger := agi.logger
-
-		if err != nil {
-			logger.Println("Error acknowledging message:", err)
-			return
-		}
-
 		data := msg.Data()
 
 		jsonData := map[string]any{}
-		err = json.Unmarshal(data, &jsonData)
+		err := json.Unmarshal(data, &jsonData)
 
 		if err != nil {
 			logger.Printf("Error unmarshalling json: %v", err)
+			_ = msg.Term()
 			return
 		}
 
-		jobId := jsonData["job_id"].(string)
-		status := jsonData["status"].(string)
+		jobId, _ := jsonData["job_id"].(string)
+		status, _ := jsonData["status"].(string)
+
+		if jobId == "" || status == "" {
+			logger.Printf("Unexpected async response, job_id or status is missing: %s", data)
+			_ = msg.Term()
+			return
+		}
 
 		logger.Printf("Received async response: %v, status: %v", jobId, status)
 
-		completedAtStr := jsonData["completed_at"].(string)
+		completedAtStr, _ := jsonData["completed_at"].(string)
 		completedAt, err := time.Parse(time.RFC3339, completedAtStr)
 		errorMessage := ""
 
 		if status == database.JobStatusFailed {
-			errorMessage = jsonData["error"].(string)
+			errorMessage, _ = jsonData["error"].(string)
 		}
 
 		err = agi.databaseContext.JobRepository.UpdateJobStatus(
@@ -169,6 +172,13 @@ func (agi *GatewayInstance) HandleAsyncResponses() func(jetstream.Msg) {
 
 		if err != nil {
 			logger.Printf("Error updating job status: %v", err)
+			_ = msg.Nak()
+			return
+		}
+
+		// Подтверждаем только после успешной обработки: иначе при сбое сообщение потеряется
+		if err := msg.Ack(); err != nil {
+			logger.Println("Error acknowledging message:", err)
 			return
 		}
 

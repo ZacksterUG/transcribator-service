@@ -116,10 +116,11 @@ func (a *ServiceTokenAuthorizer) GetClient() *KeycloakClient {
 
 // KeycloakAuthorizer авторизация через Keycloak с использованием go-keycloak-middleware
 type KeycloakAuthorizer struct {
-	client  *KeycloakClient
-	builder *KeycloakMiddlewareBuilder
-	logger  interfaces.Logger
-	config  KeycloakConfig
+	client     *KeycloakClient
+	builder    *KeycloakMiddlewareBuilder
+	logger     interfaces.Logger
+	config     KeycloakConfig
+	middleware gin.HandlerFunc
 }
 
 // NewKeycloakAuthorizer создает авторизатор для Keycloak
@@ -132,10 +133,11 @@ func NewKeycloakAuthorizer(config KeycloakConfig) *KeycloakAuthorizer {
 	builder := NewKeycloakMiddlewareBuilder(config)
 
 	return &KeycloakAuthorizer{
-		client:  client,
-		builder: builder,
-		logger:  config.Logger,
-		config:  config,
+		client:     client,
+		builder:    builder,
+		logger:     config.Logger,
+		config:     config,
+		middleware: builder.RequireKeycloakAuth(),
 	}
 }
 
@@ -153,8 +155,7 @@ func (a *KeycloakAuthorizer) GetUserID(c *gin.Context) (string, error) {
 
 // Middleware возвращает middleware для базовой аутентификации
 func (a *KeycloakAuthorizer) Middleware() gin.HandlerFunc {
-	// Используем builder для создания middleware
-	return a.builder.RequireKeycloakAuth()
+	return a.middleware
 }
 
 // GetClient возвращает Keycloak клиент

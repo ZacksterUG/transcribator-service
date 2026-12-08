@@ -48,17 +48,17 @@ func NewKeycloakMiddlewareBuilder(config KeycloakConfig) *KeycloakMiddlewareBuil
 
 // RequireKeycloakAuth возвращает middleware для базовой авторизации (проверка токена)
 func (b *KeycloakMiddlewareBuilder) RequireKeycloakAuth() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		// Создаем клиент с логгером и полным URL
-		client := NewKeycloakClient(KeycloakConfig{
-			ServerURL:    b.serverURL,
-			IssuerURL:    b.issuerURL,
-			Realm:        b.config.Realm,
-			ClientID:     b.config.ClientID,
-			ClientSecret: b.config.ClientSecret,
-			Logger:       b.logger,
-		})
+	// Клиент создаётся один раз: gocloak кэширует сертификаты realm (10 минут) и переиспользует соединения
+	client := NewKeycloakClient(KeycloakConfig{
+		ServerURL:    b.serverURL,
+		IssuerURL:    b.issuerURL,
+		Realm:        b.config.Realm,
+		ClientID:     b.config.ClientID,
+		ClientSecret: b.config.ClientSecret,
+		Logger:       b.logger,
+	})
 
+	return func(c *gin.Context) {
 		authHeader := c.GetHeader("Authorization")
 		if authHeader == "" {
 			b.logger.Printf("[Keycloak] No Authorization header provided")
@@ -102,7 +102,6 @@ func (b *KeycloakMiddlewareBuilder) RequireKeycloakAuth() gin.HandlerFunc {
 
 		c.Set(ContextKeyClaims, claims)
 		c.Set(ContextKeyUserID, claims.Subject)
-		b.logger.Printf("[Keycloak] User authenticated: %s", claims.Subject)
 
 		c.Next()
 	}

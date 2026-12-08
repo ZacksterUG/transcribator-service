@@ -159,7 +159,6 @@ func (kc *KeycloakClient) ValidateToken(tokenString string) (*TokenClaims, error
 		return nil, fmt.Errorf("invalid issuer")
 	}
 
-	kc.logger.Printf("[Keycloak] Token validated for subject: %s", claims.Subject)
 	return claims, nil
 }
 

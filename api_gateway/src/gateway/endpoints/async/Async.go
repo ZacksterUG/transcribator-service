@@ -350,8 +350,6 @@ func PostJob(apiCtx *gateway.Context) gin.HandlerFunc {
 			return
 		}
 
-		apiCtx.Logger.Println(fmt.Sprintf("Job created with ID: %s, %s", jobId, dir))
-
 		c.JSON(http.StatusOK, gin.H{
 			"job_id": jobId,
 			"status": database.JobStatusPending,
